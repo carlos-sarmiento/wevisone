@@ -1,0 +1,46 @@
+[project]
+name = "oripoto-wevisone"
+version = "2026.10.29"
+description = "Private OpenAI Responses-shaped WeVisOne-VL perception service"
+requires-python = ">=3.12,<3.13"
+# Light dependencies: the HTTP layer, validation and result encoding. Tests
+# run with these alone; the model stack lives in the runtime group.
+dependencies = [
+  "fastapi>=0.116",
+  "uvicorn>=0.35",
+  "pydantic>=2.11",
+  "pydantic-settings>=2.10",
+  "pillow==12.2.0",
+  "numpy==2.2.6",
+  "pycocotools==2.0.11",
+  "prometheus-client>=0.22",
+  "structlog>=25.4",
+  "httpx>=0.28",
+]
+
+[dependency-groups]
+runtime = [
+  "wevisone-vl",
+  "vllm==0.23.0",
+  "torch==2.11.0",
+  "torchvision==0.26.0",
+  "transformers==5.12.1",
+  "triton==3.6.0",
+  "huggingface-hub==1.21.0",
+]
+dev = [
+  "pytest>=8.4",
+  "openai>=2.0",
+]
+
+[tool.uv]
+package = false
+default-groups = ["dev"]
+
+[tool.uv.sources]
+# Upstream is not published on PyPI; pin the reviewed commit.
+wevisone-vl = { git = "https://github.com/Tencent/WeVisOne-VL", rev = "9a6bcd85404505df0d05cfb5d97512ccacf35dee" }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
