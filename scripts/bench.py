@@ -43,6 +43,10 @@ def pct(values: list[float], q: float) -> float:
 
 def report(name: str, rows: list[tuple[float, int, int]]) -> None:
     times = [r[0] for r in rows]
+    print(json.dumps({"case": name, "completed": len(rows), "rows": [
+        {"seconds": seconds, "objects": objects, "output_tokens": tokens}
+        for seconds, objects, tokens in rows
+    ]}))
     print(
         f"{name:28s} n={len(rows):3d} p50={statistics.median(times):.3f}s p95={pct(times, 0.95):.3f}s "
         f"min={min(times):.3f}s max={max(times):.3f}s objects~{statistics.median([r[1] for r in rows]):.0f} "
@@ -59,6 +63,9 @@ def main() -> None:
     p.add_argument("--detect", required=True)
     p.add_argument("--runs", type=int, default=20)
     args = p.parse_args()
+    print("Scheduling: 3 referring warmups; then 20 (or --runs) sequential requests per task; "
+          "then a rolling pool of 4 in-flight requests per task, not synchronized waves. "
+          "Latency includes client transport and server queueing; no retries.")
     client = OpenAI(base_url=args.base_url, timeout=300, max_retries=0)
     image = frame_1080p(args.photo)
     for _ in range(3):

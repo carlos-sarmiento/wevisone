@@ -46,7 +46,7 @@ def response_object(request: ParsedRequest, result: dict[str, Any], prediction: 
         "truncation": "disabled",
         "usage": {
             "input_tokens": prediction.input_tokens,
-            "input_tokens_details": {"cached_tokens": 0},
+            "input_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0},
             "output_tokens": prediction.output_tokens,
             "output_tokens_details": {"reasoning_tokens": 0},
             "total_tokens": prediction.input_tokens + prediction.output_tokens,

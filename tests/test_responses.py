@@ -46,6 +46,16 @@ def test_sdk_parses_response_and_output_text(sdk):
     assert "count" not in result
 
 
+def test_response_strictly_validates_with_official_sdk(client):
+    from openai.types.responses import Response
+
+    raw = client.post("/v1/responses", json=body(task="detection", query="dog")).json()
+    response = Response.model_validate(raw, strict=True)
+    assert response.usage.input_tokens_details.cache_write_tokens == 0
+    assert response.usage.input_tokens_details.cached_tokens == 0
+    assert json.loads(response.output_text)["task"] == "detection"
+
+
 def test_detection_query_split_into_labels(sdk, engine):
     create(sdk, "detection", "car, person ,dog")
     assert engine.jobs[-1].query == "car, person ,dog"
