@@ -78,6 +78,8 @@ writable path is under `/cache`, so the image runs read-only as any uid:gid.
 
 Endpoints: `POST /v1/responses`, `GET /v1/models`, `/livez`, `/readyz`
 (200 after load and warmup) and `/metrics` (Prometheus).
+`GET`/`HEAD /.well-known/openapi.json` serves the public OpenAPI document for
+them; other methods answer 405.
 
 ## Development
 

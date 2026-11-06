@@ -21,13 +21,49 @@ from .config import Settings
 from .dispatcher import Dispatcher, QueueFull
 from .engine import Engine, Job
 from .errors import OpenAIError, invalid
-from .protocol import fit_pixels, load_image, max_new_tokens, parse_request
+from .protocol import TASKS, fit_pixels, load_image, max_new_tokens, parse_request
 from .responses import response_object
 from .results import build_result
 
 log = structlog.get_logger()
 
 EngineFactory = Callable[[Settings], Engine]
+
+# The public OpenAPI document (first-party well-known standard): exact path,
+# GET/HEAD only, no authentication, like /livez.
+OPENAPI_PATH = "/.well-known/openapi.json"
+OPENAPI_CACHE_CONTROL = "public, max-age=300"
+
+_RESPONSES_REQUEST = {
+    "required": True,
+    "content": {
+        "application/json": {
+            "schema": {
+                "type": "object",
+                "description": (
+                    "OpenAI Responses-shaped request: one user message with exactly one "
+                    "base64 data: URL input_image and at most one input_text query."
+                ),
+                "required": ["model", "input", "metadata"],
+                "properties": {
+                    "model": {"type": "string"},
+                    "input": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"type": "object"}},
+                    "metadata": {
+                        "type": "object",
+                        "required": ["task"],
+                        "properties": {
+                            "task": {
+                                "type": "string",
+                                "enum": list(TASKS),
+                            },
+                            "max_pixels": {"type": "string"},
+                        },
+                    },
+                },
+            },
+        },
+    },
+}
 
 
 class State:
@@ -72,8 +108,14 @@ def create_app(settings: Settings, engine_factory: EngineFactory) -> FastAPI:
         if state.dispatcher is not None:
             state.dispatcher.stop()
 
+    # The OpenAPI document is served only at OPENAPI_PATH; FastAPI's own
+    # /docs, /redoc and /openapi.json routes stay disabled.
     app = FastAPI(title="WeVisOne-VL", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.wevisone = state
+
+    @app.api_route(OPENAPI_PATH, methods=["GET", "HEAD"], include_in_schema=False)
+    async def openapi_document() -> JSONResponse:
+        return JSONResponse(app.openapi(), headers={"Cache-Control": OPENAPI_CACHE_CONTROL})
 
     @app.get("/livez")
     async def livez() -> dict[str, str]:
@@ -99,7 +141,7 @@ def create_app(settings: Settings, engine_factory: EngineFactory) -> FastAPI:
             "data": [{"id": settings.served_model, "object": "model", "created": 0, "owned_by": "wevisone"}],
         }
 
-    @app.post("/v1/responses")
+    @app.post("/v1/responses", openapi_extra={"requestBody": _RESPONSES_REQUEST})
     async def responses(request: Request) -> JSONResponse:
         started = time.perf_counter()
         task = "invalid"
