@@ -10,7 +10,7 @@ dependencies = [
   "uvicorn>=0.35",
   "pydantic>=2.11",
   "pydantic-settings>=2.10",
-  "pillow==12.2.0",
+  "pillow==13.0.0",
   "numpy==2.2.6",
   "pycocotools==2.0.11",
   "prometheus-client>=0.22",
@@ -35,6 +35,11 @@ dev = [
 
 [tool.uv]
 package = false
+# Upstream wevisone-vl hard-pins its own torch/transformers/pillow/hub
+# versions, which conflict with these security bumps; override them here.
+override-dependencies = [
+  "pillow==13.0.0",
+]
 default-groups = ["dev"]
 
 [tool.uv.sources]
