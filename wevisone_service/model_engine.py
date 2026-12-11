@@ -66,7 +66,9 @@ class WeVisOneEngine:
             self.llm = LLM(
                 model=path,
                 tokenizer=path,
-                tokenizer_mode="slow",
+                # vLLM 0.32 removed "slow"; with Transformers 5 the slow and
+                # fast loaders resolve to the same Qwen2 tokenizer anyway.
+                tokenizer_mode="hf",
                 dtype=settings.dtype,
                 trust_remote_code=True,
                 max_model_len=settings.max_model_len,

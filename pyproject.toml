@@ -21,12 +21,12 @@ dependencies = [
 [dependency-groups]
 runtime = [
   "wevisone-vl",
-  "vllm==0.23.0",
-  "torch==2.11.0",
-  "torchvision==0.26.0",
-  "transformers==5.12.1",
-  "triton==3.6.0",
-  "huggingface-hub==1.21.0",
+  "vllm==0.32.0",
+  "torch==2.13.0",
+  "torchvision==0.28.0",
+  "transformers==5.16.1",
+  "triton==3.7.1",
+  "huggingface-hub==1.31.0",
 ]
 dev = [
   "pytest>=8.4",
@@ -35,10 +35,17 @@ dev = [
 
 [tool.uv]
 package = false
-# Upstream wevisone-vl hard-pins its own torch/transformers/pillow/hub
-# versions, which conflict with these security bumps; override them here.
+# Upstream wevisone-vl hard-pins its own accelerate/torch/torchvision/
+# transformers/huggingface-hub/pillow versions, which conflict with these security bumps;
+# override them here. vllm 0.32.0 requires torch==2.13.0, torchvision==0.28.0
+# and huggingface-hub>=1.31.0, transformers>=5.16.1,<5.20.
 override-dependencies = [
+  "accelerate==1.15.0",
+  "huggingface-hub==1.31.0",
   "pillow==13.0.0",
+  "torch==2.13.0",
+  "torchvision==0.28.0",
+  "transformers==5.16.1",
 ]
 default-groups = ["dev"]
 
