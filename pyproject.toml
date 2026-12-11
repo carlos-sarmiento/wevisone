@@ -19,15 +19,8 @@ dependencies = [
 ]
 
 [dependency-groups]
-runtime = [
-  "wevisone-vl",
-  "vllm==0.32.0",
-  "torch==2.13.0",
-  "torchvision==0.28.0",
-  "transformers==5.16.1",
-  "triton==3.7.1",
-  "huggingface-hub==1.31.0",
-]
+# The model stack (torch, vLLM, Transformers, wevisone-vl) comes from the
+# shared vLLM runtime image; see Dockerfile. Tests need only these.
 dev = [
   "pytest>=8.4",
   "openai>=2.0",
@@ -35,23 +28,7 @@ dev = [
 
 [tool.uv]
 package = false
-# Upstream wevisone-vl hard-pins its own accelerate/torch/torchvision/
-# transformers/huggingface-hub/pillow versions, which conflict with these security bumps;
-# override them here. vllm 0.32.0 requires torch==2.13.0, torchvision==0.28.0
-# and huggingface-hub>=1.31.0, transformers>=5.16.1,<5.20.
-override-dependencies = [
-  "accelerate==1.15.0",
-  "huggingface-hub==1.31.0",
-  "pillow==13.0.0",
-  "torch==2.13.0",
-  "torchvision==0.28.0",
-  "transformers==5.16.1",
-]
 default-groups = ["dev"]
-
-[tool.uv.sources]
-# Upstream is not published on PyPI; pin the reviewed commit.
-wevisone-vl = { git = "https://github.com/Tencent/WeVisOne-VL", rev = "9a6bcd85404505df0d05cfb5d97512ccacf35dee" }
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

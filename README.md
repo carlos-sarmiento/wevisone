@@ -60,6 +60,13 @@ result = json.loads(response.output_text)
 
 ## Runtime
 
+The image builds on a shared vLLM runtime image
+(`vllm-base`, set with the `BASE_IMAGE` build argument), so CUDA, torch,
+vLLM and Transformers are stored once on the host. It adds only the service
+code and the few libraries the runtime lacks, holding every runtime package at
+its version. `wevisone-vl` is installed without its own pins (torch 2.11,
+vLLM 0.23).
+
 Upstream's `vllm` backend generates text with vLLM and keeps a Transformers copy
 of the model for teacher-forced `<OBJ>` hidden states, which feed the 9.6M
 mask decoder. This service reuses upstream's model, prompts and

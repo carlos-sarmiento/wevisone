@@ -1,32 +1,41 @@
-FROM ghcr.io/astral-sh/uv:0.8 AS uv
+# WeVisOne on a shared vLLM runtime image (vllm-base), so
+# CUDA, torch, vLLM and Transformers are stored once on the host. This image
+# adds only the service code and the few libraries the runtime lacks.
+ARG BASE_IMAGE=vllm-base:latest
+FROM ${BASE_IMAGE}
 
-FROM python:3.12-slim-bookworm
+# Upstream is not published on PyPI; pin the reviewed commit.
+ARG WEVISONE_VL_REF=9a6bcd85404505df0d05cfb5d97512ccacf35dee
 
-ENV DEBIAN_FRONTEND=noninteractive \
-    UV_PROJECT_ENVIRONMENT=/app/.venv \
-    UV_LINK_MODE=copy \
-    UV_COMPILE_BYTECODE=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+USER root
 
 # gcc and libc headers: Triton compiles its small CUDA launcher stubs at
-# runtime. git: uv fetches the pinned upstream WeVisOne-VL commit.
+# runtime.
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends gcc libc6-dev git tini \
-    && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /app /models /cache \
-    && chmod 0777 /models /cache
+    && apt-get install --yes --no-install-recommends gcc libc6-dev tini \
+    && rm -rf /var/lib/apt/lists/*
 
-COPY --from=uv /uv /uvx /usr/local/bin/
+# Every package the runtime already has is held at its version, so this layer
+# cannot move torch, vLLM or Transformers. wevisone-vl hard-pins an older
+# stack (torch 2.11, vLLM 0.23), so it is installed without its dependencies;
+# the libraries it imports that the runtime lacks are listed here.
+RUN set -eux; \
+    python="$(command -v python3)"; \
+    uv pip freeze --python "$python" > /tmp/runtime-constraints.txt; \
+    uv pip install --python "$python" --no-cache -c /tmp/runtime-constraints.txt \
+        fastapi uvicorn pydantic pydantic-settings pillow numpy pycocotools \
+        prometheus-client structlog httpx qwen_vl_utils supervision; \
+    uv pip install --python "$python" --no-cache --no-deps \
+        "wevisone-vl @ https://github.com/Tencent/WeVisOne-VL/archive/${WEVISONE_VL_REF}.tar.gz"; \
+    rm /tmp/runtime-constraints.txt
 
 WORKDIR /app
-
-COPY pyproject.toml uv.lock ./
-RUN umask 022 && uv sync --frozen --no-dev --group runtime --no-cache
-
 COPY wevisone_service ./wevisone_service
 COPY smoke_test.py ./
-RUN chmod -R a+rX /app
+RUN chmod -R a+rX /app \
+    && python3 -m compileall -q /app/wevisone_service \
+    && mkdir -p /models /cache \
+    && chmod 0777 /models /cache
 
 # Every writable path lives under the /models and /cache mounts, so the image
 # runs read-only as any uid:gid the deployer chooses.
@@ -35,6 +44,8 @@ RUN chmod -R a+rX /app
 ENV HOME=/cache \
     USER=wevisone \
     LOGNAME=wevisone \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
     XDG_CACHE_HOME=/cache/xdg \
     HF_HOME=/cache/huggingface \
     HF_HUB_DISABLE_XET=1 \
@@ -48,15 +59,14 @@ ENV HOME=/cache \
     FLASHINFER_WORKSPACE_BASE=/cache/flashinfer \
     TMPDIR=/cache/tmp \
     PYTORCH_ALLOC_CONF=expandable_segments:True \
-    WEVISONE_MODEL_DIR=/models \
-    PATH=/app/.venv/bin:$PATH
+    WEVISONE_MODEL_DIR=/models
 
 USER 1007:1007
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=900s --retries=3 \
-  CMD ["/app/.venv/bin/python", "-c", "import urllib.request; import os; urllib.request.urlopen('http://127.0.0.1:%s/readyz' % os.environ.get('WEVISONE_PORT', '8000'), timeout=3)"]
+  CMD ["python3", "-c", "import urllib.request; import os; urllib.request.urlopen('http://127.0.0.1:%s/readyz' % os.environ.get('WEVISONE_PORT', '8000'), timeout=3)"]
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["/app/.venv/bin/python", "-m", "wevisone_service"]
+CMD ["python3", "-m", "wevisone_service"]
