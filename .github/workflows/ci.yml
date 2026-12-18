@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # The light dependencies only: no GPU, torch or vLLM. Tests run the HTTP
+    # layer against a fake engine.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - run: uv lock --check
+      - run: uv sync --frozen --group dev
+      - run: uv run --frozen python -m compileall -q wevisone_service scripts smoke_test.py tests
+      - run: uv run --frozen pytest -q
+
+  dockerfile:
+    # The CUDA image is about 34 GB, so CI lints the Dockerfile instead of
+    # building it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+          ignore: DL3008

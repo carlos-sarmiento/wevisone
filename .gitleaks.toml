@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+# Reviewed false positives only. Add exact paths, never broad patterns.
+[allowlist]
+description = "Reviewed false positives"
+paths = [
+  # Lock file entries are public PyPI URLs and sha256 hashes. An earlier
+  # revision's sentry-sdk entry matched a Sentry token detector.
+  '''^uv\.lock$''',
+]

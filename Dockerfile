@@ -1,13 +1,22 @@
-# WeVisOne on a shared vLLM runtime image (vllm-base), so
-# CUDA, torch, vLLM and Transformers are stored once on the host. This image
-# adds only the service code and the few libraries the runtime lacks.
-ARG BASE_IMAGE=vllm-base:latest
+# WeVisOne on a vLLM runtime image, so CUDA, torch, vLLM and Transformers
+# come from the base and can be shared with other vLLM services on the host.
+# This image adds only the service code and the few libraries the runtime
+# lacks. The default is the public vLLM image whose versions the service is
+# built against (vLLM 0.32, torch 2.13, Transformers 5); override BASE_IMAGE
+# to use another compatible vLLM runtime image.
+ARG BASE_IMAGE=vllm/vllm-openai:v0.32.0
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.8
+
+FROM ${UV_IMAGE} AS uv
+
 FROM ${BASE_IMAGE}
 
 # Upstream is not published on PyPI; pin the reviewed commit.
 ARG WEVISONE_VL_REF=9a6bcd85404505df0d05cfb5d97512ccacf35dee
 
 USER root
+
+COPY --from=uv /uv /usr/local/bin/uv
 
 # gcc and libc headers: Triton compiles its small CUDA launcher stubs at
 # runtime.

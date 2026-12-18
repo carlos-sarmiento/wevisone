@@ -1,7 +1,10 @@
 [project]
 name = "oripoto-wevisone"
 version = "2026.10.29"
-description = "Private OpenAI Responses-shaped WeVisOne-VL perception service"
+description = "OpenAI Responses-shaped WeVisOne-VL perception service"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Carlos G. Sarmiento", email = "carlos@sarmiento.io" }]
 requires-python = ">=3.12,<3.13"
 # Light dependencies: the HTTP layer, validation and result encoding. Tests
 # run with these alone; the model stack lives in the runtime group.
