@@ -13,6 +13,9 @@ FROM ${BASE_IMAGE}
 
 # Upstream is not published on PyPI; pin the reviewed commit.
 ARG WEVISONE_VL_REF=9a6bcd85404505df0d05cfb5d97512ccacf35dee
+# SHA-256 of GitHub's archive of that commit; uv refuses any other bytes.
+# Update both values together.
+ARG WEVISONE_VL_SHA256=adffcb85c41df08dc9cb3f7105f5d16ea0d1802689f60d29b128c6ef3c2a8b78
 
 USER root
 
@@ -34,9 +37,10 @@ RUN set -eux; \
     uv pip install --python "$python" --no-cache -c /tmp/runtime-constraints.txt \
         fastapi uvicorn pydantic pydantic-settings pillow numpy pycocotools \
         prometheus-client structlog httpx qwen_vl_utils supervision; \
-    uv pip install --python "$python" --no-cache --no-deps \
-        "wevisone-vl @ https://github.com/Tencent/WeVisOne-VL/archive/${WEVISONE_VL_REF}.tar.gz"; \
-    rm /tmp/runtime-constraints.txt
+    printf 'wevisone-vl @ https://github.com/Tencent/WeVisOne-VL/archive/%s.tar.gz --hash=sha256:%s\n' \
+        "${WEVISONE_VL_REF}" "${WEVISONE_VL_SHA256}" > /tmp/wevisone-vl.txt; \
+    uv pip install --python "$python" --no-cache --no-deps --require-hashes -r /tmp/wevisone-vl.txt; \
+    rm /tmp/runtime-constraints.txt /tmp/wevisone-vl.txt
 
 WORKDIR /app
 COPY wevisone_service ./wevisone_service

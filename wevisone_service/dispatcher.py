@@ -48,8 +48,17 @@ class Dispatcher:
                 raise QueueFull()
             self._outstanding += 1
         future: Future[Prediction] = Future()
+        # A caller that gives up (request timeout, client gone) cancels the
+        # future. Free its slot at once instead of when the worker reaches
+        # it, so abandoned work cannot keep later requests at 429.
+        future.add_done_callback(self._release_if_cancelled)
         self._queue.put((job, future))
         return future
+
+    def _release_if_cancelled(self, future: Future[Prediction]) -> None:
+        if future.cancelled():
+            with self._lock:
+                self._outstanding -= 1
 
     def _run(self) -> None:
         while True:
@@ -66,13 +75,16 @@ class Dispatcher:
                     self._queue.put(None)
                     break
                 batch.append(item)
+            # Cancelled jobs already released their slot in
+            # _release_if_cancelled; a running future can no longer be
+            # cancelled, so each slot is released exactly once.
             live = [(job, fut) for job, fut in batch if fut.set_running_or_notify_cancel()]
             try:
                 if live:
                     self._execute(live)
             finally:
                 with self._lock:
-                    self._outstanding -= len(batch)
+                    self._outstanding -= len(live)
 
     def _execute(self, live: list[tuple[Job, Future[Prediction]]]) -> None:
         """Run a batch. If the whole batch fails (for example vLLM rejecting

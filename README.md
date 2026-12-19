@@ -99,8 +99,13 @@ The image builds on a vLLM runtime image, by default the public
 argument. Several vLLM services on one host can share that base, so CUDA,
 torch, vLLM and Transformers are stored once. The image adds only the service
 code and the few libraries the runtime lacks, holding every runtime package at
-its version. `wevisone-vl` is installed from a pinned upstream commit without
-its own pins (torch 2.11, vLLM 0.23).
+its version. `wevisone-vl` is installed without its own pins (torch 2.11,
+vLLM 0.23), from a pinned upstream commit whose archive SHA-256 is checked
+(`WEVISONE_VL_REF` and `WEVISONE_VL_SHA256` in the Dockerfile; update both).
+
+The model loads with `trust_remote_code`, so its Python comes from the
+Hugging Face repo. `WEVISONE_HF_REVISION` must be a full 40-character commit
+SHA; a branch or tag name fails at startup.
 
 Upstream's `vllm` backend generates text with vLLM and keeps a Transformers copy
 of the model for teacher-forced `<OBJ>` hidden states, which feed the 9.6M
@@ -112,7 +117,9 @@ Expect GPU memory of about twice the bf16 weights plus the KV budget.
 `WEVISONE_BACKEND=transformers` drops the vLLM copy (lower memory, slower).
 
 A single GPU worker thread owns all model work. Requests that queue while it
-is busy are batched together for vLLM, up to `max_num_seqs`.
+is busy are batched together for vLLM, up to `max_num_seqs`. A request that
+times out before the worker starts it is dropped and frees its queue slot at
+once; work already on the GPU runs to completion.
 
 All configuration is `WEVISONE_*` (see `wevisone_service/config.py`); invalid
 values fail at startup. Weights download once into `/models`; every other

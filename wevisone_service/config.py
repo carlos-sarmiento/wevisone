@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from pydantic import Field, model_validator
@@ -68,6 +69,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check(self) -> "Settings":
+        # The model runs with trust_remote_code, so its Python comes from the
+        # Hub. Only an immutable commit may be loaded; a branch or tag name
+        # would let whoever controls the Hub repo change the code we execute.
+        if not re.fullmatch(r"[0-9a-f]{40}", self.hf_revision):
+            raise ValueError("WEVISONE_HF_REVISION must be a full 40-character Hugging Face commit SHA")
         if self.min_pixels > self.max_pixels:
             raise ValueError("WEVISONE_MIN_PIXELS must not exceed WEVISONE_MAX_PIXELS")
         if self.max_new_tokens_dense >= self.max_model_len:

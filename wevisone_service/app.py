@@ -171,6 +171,10 @@ def create_app(settings: Settings, engine_factory: EngineFactory) -> FastAPI:
                     asyncio.wrap_future(future), timeout=settings.request_timeout_seconds
                 )
             except TimeoutError:
+                # Drop the job if the GPU worker has not started it, which
+                # also frees its queue slot. A batch already on the GPU cannot
+                # be interrupted and finishes on its own.
+                future.cancel()
                 raise OpenAIError(504, "inference timed out", type="server_error", code="timeout") from None
             metrics.INFERENCE_SECONDS.labels(task=task).observe(time.perf_counter() - inference_started)
             result = await run_in_threadpool(
